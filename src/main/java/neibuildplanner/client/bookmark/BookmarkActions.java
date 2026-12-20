@@ -81,7 +81,8 @@ public final class BookmarkActions {
             : null;
     }
 
-    public static boolean requestGroupCrafts(GuiContainer gui) {
+    /** @param ignoreStorage request the full amounts instead of what storage and inventory lack. */
+    public static boolean requestGroupCrafts(GuiContainer gui, boolean ignoreStorage) {
         final int groupId = hoveredGroupId();
 
         if (groupId < 0) {
@@ -106,7 +107,7 @@ public final class BookmarkActions {
             gui.mc.displayGuiScreen(terminal);
         }
 
-        GroupCraftRequester.request(terminal, required);
+        GroupCraftRequester.request(terminal, required, ignoreStorage);
         return true;
     }
 

@@ -37,7 +37,8 @@ import neibuildplanner.client.ChatMessages;
  * <li>Esc (the screen closes instead of returning to the terminal): the whole chain stops.</li>
  * </ul>
  * NEE's ingredient tracker decides what to request (what the network and inventory lack, and only items with a
- * pattern); NEE's packet opens the confirmation screen on the server. Only touch this class after
+ * pattern; or the full amounts when storage is ignored); NEE's packet opens the confirmation screen on the server. Only
+ * touch this class after
  * {@link TerminalStorage#isAvailable()} confirmed NEE is installed.
  */
 public final class GroupCraftRequester {
@@ -62,7 +63,8 @@ public final class GroupCraftRequester {
 
     private GroupCraftRequester() {}
 
-    public static void request(GuiContainer terminalGui, ItemStackAmount items) {
+    /** @param ignoreStorage request the full amounts, as if the network and inventory held none of it. */
+    public static void request(GuiContainer terminalGui, ItemStackAmount items, boolean ignoreStorage) {
         if (!TerminalStorage.isAvailable() || !TerminalStorage.isTerminal(terminalGui)) {
             ChatMessages.send("neibuildplanner.chat.craft_no_terminal");
             return;
@@ -73,10 +75,10 @@ public final class GroupCraftRequester {
             registered = true;
         }
 
-        INSTANCE.begin(terminalGui, items);
+        INSTANCE.begin(terminalGui, items, ignoreStorage);
     }
 
-    private void begin(GuiContainer terminalGui, ItemStackAmount items) {
+    private void begin(GuiContainer terminalGui, ItemStackAmount items, boolean ignoreStorage) {
         reset();
 
         if (items.isEmpty()) {
@@ -89,10 +91,21 @@ public final class GroupCraftRequester {
         try {
             terminalModId = findTerminalModId(terminalGui.inventorySlots);
             final IngredientTracker tracker = new IngredientTracker(terminalGui, new StackListHandler(items), 0);
-            queue.addAll(tracker.getRequireStacks());
+
+            if (ignoreStorage) {
+                // The tracker has counted storage and inventory into each ingredient; forget that, and let NEE build
+                // the requests (pattern match, merged duplicates) from the full amounts.
+                for (Ingredient ingredient : tracker.getIngredients()) {
+                    ingredient.setCurrentCount(0);
+                }
+
+                queue.addAll(tracker.getRequireToCraftStacks());
+            } else {
+                queue.addAll(tracker.getRequireStacks());
+            }
 
             for (Ingredient ingredient : tracker.getIngredients()) {
-                // Short after storage and inventory, and AE2 has no pattern for it: nothing to request.
+                // Still needed (after storage and inventory, unless ignored) and AE2 has no pattern: not requested.
                 if (ingredient.requiresToCraft() && !ingredient.isCraftable()) {
                     noPattern.add(ingredient.getIngredient().item, ingredient.getMissingCount());
                 }
@@ -116,13 +129,20 @@ public final class GroupCraftRequester {
         }
 
         if (queue.isEmpty()) {
-            ChatMessages.send(
-                noPattern.isEmpty() ? "neibuildplanner.chat.craft_nothing"
-                    : "neibuildplanner.chat.craft_nothing_with_pattern");
+            if (ignoreStorage) {
+                ChatMessages.send("neibuildplanner.chat.craft_nothing_full");
+            } else {
+                ChatMessages.send(
+                    noPattern.isEmpty() ? "neibuildplanner.chat.craft_nothing"
+                        : "neibuildplanner.chat.craft_nothing_with_pattern");
+            }
+
             return;
         }
 
-        ChatMessages.send("neibuildplanner.chat.craft_started", queue.size());
+        ChatMessages.send(
+            ignoreStorage ? "neibuildplanner.chat.craft_started_full" : "neibuildplanner.chat.craft_started",
+            queue.size());
         requestNext();
     }
 

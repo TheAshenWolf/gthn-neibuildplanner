@@ -22,7 +22,7 @@ import neibuildplanner.client.planner.PreviewAccess;
  * <li>Alt + bookmark key (A): add to bookmarks, never remove.</li>
  * <li>Alt + favorite key (F): toggle "preferred in multiblock previews".</li>
  * <li>Alt + craft key (C) over a bookmark group, in an AE2 terminal: request autocrafts for the group, or for
- * just the hovered item when it is in no group.</li>
+ * just the hovered item when it is in no group. Alt + Shift + C requests the full amounts, ignoring storage.</li>
  * </ul>
  * Alt + pull key (V) is not handled here: NEI's pull ignores modifiers and {@code PullGuard} lets it through when Alt
  * is held. This class only adds its hint.
@@ -44,7 +44,7 @@ public class PlannerInputHandler implements IContainerInputHandler, IContainerTo
         }
 
         if (matches("gui.craft_items", keyCode)) {
-            return BookmarkActions.requestGroupCrafts(gui);
+            return BookmarkActions.requestGroupCrafts(gui, NEIClientUtils.shiftKey());
         }
 
         return false;
@@ -54,11 +54,11 @@ public class PlannerInputHandler implements IContainerInputHandler, IContainerTo
     @Override
     public Map<String, String> handleHotkeys(GuiContainer gui, int mousex, int mousey, Map<String, String> hotkeys) {
         if (BookmarkActions.canRequestGroupCrafts(gui)) {
+            final String target = BookmarkActions.isUngroupedItemHovered() ? "item" : "group";
+            hotkeys.put(altKeyName("gui.craft_items"), translate("neibuildplanner.hotkey.craft_" + target));
             hotkeys.put(
-                altKeyName("gui.craft_items"),
-                translate(
-                    BookmarkActions.isUngroupedItemHovered() ? "neibuildplanner.hotkey.craft_item"
-                        : "neibuildplanner.hotkey.craft_group"));
+                KeyManager.getKeyName("gui.craft_items", NEIClientUtils.ALT_HASH | NEIClientUtils.SHIFT_HASH),
+                translate("neibuildplanner.hotkey.craft_" + target + "_full"));
         }
 
         final ItemStack hovered = GuiContainerManager.getStackMouseOver(gui);

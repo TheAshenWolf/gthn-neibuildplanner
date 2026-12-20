@@ -9,8 +9,10 @@ neibuildplanner.chat.group_added=Bookmarked %s as a new group.
 neibuildplanner.chat.craft_no_terminal=Open an AE2 terminal to request crafts.
 neibuildplanner.chat.craft_nothing=Nothing to craft: everything is in storage.
 neibuildplanner.chat.craft_nothing_with_pattern=Nothing to request: the rest is in storage.
+neibuildplanner.chat.craft_nothing_full=Nothing to request: none of it has a pattern.
 neibuildplanner.chat.craft_no_pattern=No pattern, not requested (%s):
 neibuildplanner.chat.craft_started=Requesting %s craft(s). Start = craft it, Cancel = skip it, Esc = stop all.
+neibuildplanner.chat.craft_started_full=Requesting %s craft(s) for the full amounts, ignoring storage. Start = craft it, Cancel = skip it, Esc = stop all.
 neibuildplanner.chat.craft_done=Done: %s started, %s skipped.
 neibuildplanner.chat.craft_stopped=Stopped: %s started, %s not requested.
 neibuildplanner.chat.craft_skipped=Skipped: %s
@@ -18,6 +20,8 @@ neibuildplanner.chat.craft_failed=Could not start the craft requests (NEE change
 
 neibuildplanner.hotkey.craft_group=Request AE2 crafts for this group
 neibuildplanner.hotkey.craft_item=Request AE2 craft for this item
+neibuildplanner.hotkey.craft_group_full=Request AE2 crafts for the whole group, ignoring storage
+neibuildplanner.hotkey.craft_item_full=Request AE2 craft for the full amount, ignoring storage
 neibuildplanner.hotkey.add_bookmark=Add bookmark (keeps existing)
 neibuildplanner.hotkey.pull_partial=Pull all items, even if some are missing
 neibuildplanner.hotkey.pull_missing_partial=Pull missing items, even if some are missing
