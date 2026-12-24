@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import net.minecraft.item.ItemStack;
 
@@ -26,12 +27,45 @@ import tectech.thing.metaTileEntity.multi.base.TTMultiblockBase;
  * Energy and dynamo span several elements, because a multiblock that takes plain energy hatches often takes multi-amp
  * or laser hatches through a second element. Families are per hatch kind, not per multiblock: a candidate can still
  * be one that a particular machine rejects.
+ * <p>
+ * Hatches that only a few machines know (data access hatches, data bank connectors) have no shared element. Those are
+ * "machine-specific": each class is its own family, with a wireless variant joining its wired counterpart.
  */
 public final class HatchCatalog {
 
+    static final String ENERGY = "energy";
+    static final String DYNAMO = "dynamo";
+    private static final String SPECIFIC_PREFIX = "class:";
     private static final boolean GREGTECH_LOADED = Loader.isModLoaded("gregtech");
 
     private HatchCatalog() {}
+
+    /** True when one hatch of the family does the job, so a machine that accepts several variants needs just one. */
+    static boolean isInterchangeable(String family) {
+        return family != null && (family.equals(ENERGY) || family.equals(DYNAMO) || family.startsWith(SPECIFIC_PREFIX));
+    }
+
+    /** True for the wireless variant of a hatch; a wired one is the safer default. */
+    static boolean isWireless(ItemStack stack) {
+        if (!GREGTECH_LOADED || stack == null) {
+            return false;
+        }
+
+        final Object metaTileEntity = Lookup.metaTileEntityOf(stack);
+        return metaTileEntity != null && metaTileEntity.getClass()
+            .getSimpleName()
+            .contains("Wireless");
+    }
+
+    /** @return the names GregTech's structure tooltips use for the family; empty for machine-specific hatches. */
+    static List<String> displayNames(String family) {
+        return GREGTECH_LOADED ? Lookup.displayNames(family) : Collections.<String>emptyList();
+    }
+
+    /** @return every machine-specific hatch item, lowest tier first, without creative and debug ones. */
+    static List<ItemStack> machineSpecificHatches() {
+        return GREGTECH_LOADED ? Lookup.machineSpecificHatches() : Collections.<ItemStack>emptyList();
+    }
 
     /** @return the family key of a GregTech hatch item, or null if it isn't one the picker knows. */
     public static String familyOf(ItemStack stack) {
@@ -88,17 +122,53 @@ public final class HatchCatalog {
         }
 
         private static List<Family> families;
+        private static List<ItemStack> specificHatches;
         private static final Map<String, List<ItemStack>> CANDIDATES = new HashMap<String, List<ItemStack>>();
 
         private static String familyOf(ItemStack stack) {
             final IMetaTileEntity metaTileEntity = metaTileEntityOf(stack);
 
-            if (!(metaTileEntity instanceof MTEHatch)) {
-                return null;
+            return metaTileEntity instanceof MTEHatch ? familyKeyOf(metaTileEntity) : null;
+        }
+
+        private static String familyKeyOf(IMetaTileEntity metaTileEntity) {
+            final Family family = familyOf(metaTileEntity);
+            return family != null ? family.key
+                : SPECIFIC_PREFIX + metaTileEntity.getClass()
+                    .getSimpleName()
+                    .replace("Wireless", "");
+        }
+
+        private static List<String> displayNames(String key) {
+            final List<String> names = new ArrayList<String>();
+            final List<Family> all = families();
+
+            for (int i = 0, count = all.size(); i < count; i++) {
+                final Family family = all.get(i);
+
+                if (family.key.equals(key)) {
+                    for (int j = 0, elementCount = family.elements.size(); j < elementCount; j++) {
+                        names.add(
+                            family.elements.get(j)
+                                .getDisplayName());
+                    }
+                }
             }
 
-            final Family family = familyOf(metaTileEntity);
-            return family == null ? null : family.key;
+            return names;
+        }
+
+        private static List<ItemStack> machineSpecificHatches() {
+            if (specificHatches == null) {
+                specificHatches = hatches(metaTileEntity -> {
+                    final String className = metaTileEntity.getClass()
+                        .getSimpleName();
+                    return familyOf(metaTileEntity) == null && !className.contains("Debug")
+                        && !className.contains("Creative");
+                });
+            }
+
+            return specificHatches;
         }
 
         private static List<ItemStack> candidates(String key) {
@@ -108,31 +178,25 @@ public final class HatchCatalog {
                 return cached;
             }
 
-            Family family = null;
-            final List<Family> all = families();
+            // Each hatch belongs to its first matching family only, so the lists never overlap.
+            final List<ItemStack> stacks = hatches(metaTileEntity -> familyKeyOf(metaTileEntity).equals(key));
+            CANDIDATES.put(key, stacks);
+            return stacks;
+        }
 
-            for (int i = 0, count = all.size(); i < count; i++) {
-                if (all.get(i).key.equals(key)) {
-                    family = all.get(i);
-                    break;
-                }
-            }
-
+        /** Every matching hatch item, lowest tier first. */
+        private static List<ItemStack> hatches(Predicate<IMetaTileEntity> filter) {
             final List<Candidate> found = new ArrayList<Candidate>();
+            final IMetaTileEntity[] metaTileEntities = GregTechAPI.METATILEENTITIES;
 
-            if (family != null) {
-                final IMetaTileEntity[] metaTileEntities = GregTechAPI.METATILEENTITIES;
+            for (int id = 0, count = metaTileEntities.length; id < count; id++) {
+                final IMetaTileEntity metaTileEntity = metaTileEntities[id];
 
-                for (int id = 0, count = metaTileEntities.length; id < count; id++) {
-                    final IMetaTileEntity metaTileEntity = metaTileEntities[id];
+                if (metaTileEntity instanceof MTEHatch && filter.test(metaTileEntity)) {
+                    final ItemStack stack = metaTileEntity.getStackForm(1);
 
-                    // Each hatch belongs to its first matching family only, so the lists never overlap.
-                    if (metaTileEntity instanceof MTEHatch && familyOf(metaTileEntity) == family) {
-                        final ItemStack stack = metaTileEntity.getStackForm(1);
-
-                        if (stack != null) {
-                            found.add(new Candidate(((MTEHatch) metaTileEntity).mTier, id, stack));
-                        }
+                    if (stack != null) {
+                        found.add(new Candidate(((MTEHatch) metaTileEntity).mTier, id, stack));
                     }
                 }
             }
@@ -146,7 +210,6 @@ public final class HatchCatalog {
                 stacks.add(found.get(i).stack);
             }
 
-            CANDIDATES.put(key, stacks);
             return stacks;
         }
 
@@ -190,8 +253,8 @@ public final class HatchCatalog {
             }
 
             final List<Family> built = new ArrayList<Family>();
-            final Family energy = new Family("energy");
-            final Family dynamo = new Family("dynamo");
+            final Family energy = new Family(ENERGY);
+            final Family dynamo = new Family(DYNAMO);
             built.add(energy);
             built.add(dynamo);
 

@@ -22,6 +22,19 @@ The keys follow NEI's own bindings (bookmark, favorite, craft); rebinding those 
 Holding Alt shows them in NEI's tooltip hotkey list (Alt+C and Alt+Shift+C only over a bookmark or group while an AE2 terminal is open;
 Alt+V only where NEI can pull and `allOrNothing` is on).
 
+## Starting counts in the planner
+
+The preview shows what a structure accepts, not what it needs, so the planner corrects the counts it starts with:
+
+- A hatch that filled every free position starts at one. If it only stood in for the hatch those positions are meant for
+  (reception connectors in a Data Bank, where data access hatches go), that hatch starts at one instead.
+- Of several interchangeable hatches (plain and wireless energy, for example) one starts at one and the rest at zero:
+  the first preferred one, else a wired one.
+- Dynamo hatches start at zero when the structure tooltip lists energy hatches but no dynamos, and the other way round.
+- Machine-specific hatches the preview left out are listed at zero.
+
+Everything stays adjustable, and Reset goes back to these counts.
+
 ## Config
 
 `config/neibuildplanner.cfg`

@@ -105,11 +105,17 @@ public class GuiMultiblockPlanner extends GuiScreen {
 
         Map<Integer, LongSet> dotPositions = Collections.emptyMap();
         Map<Integer, String> dotHints = Collections.emptyMap();
+        Map<Integer, DotStructure> dotStructures = Collections.emptyMap();
 
         if (handler instanceof AccessorGTGuiMultiblockHandler) {
             final AccessorGTGuiMultiblockHandler gregTech = (AccessorGTGuiMultiblockHandler) handler;
             dotPositions = gregTech.neibuildplanner$getHatchGroupPositions();
             dotHints = gregTech.neibuildplanner$getHintForDot();
+            dotStructures = DotStructureReader.read(
+                preview.neibuildplanner$getStructureContext(),
+                preview.neibuildplanner$getTrigger(),
+                preview.neibuildplanner$getStructureElements(),
+                dotPositions);
         }
 
         final MultiblockPlan plan = MultiblockPlan.fromPreview(
@@ -117,7 +123,8 @@ public class GuiMultiblockPlanner extends GuiScreen {
             preview.neibuildplanner$getControllerStack(),
             renderer.world,
             dotPositions,
-            dotHints);
+            dotHints,
+            dotStructures);
         final Minecraft minecraft = Minecraft.getMinecraft();
         minecraft.displayGuiScreen(new GuiMultiblockPlanner(minecraft.currentScreen, plan));
     }
@@ -409,7 +416,7 @@ public class GuiMultiblockPlanner extends GuiScreen {
         drawRect(panelLeft, panelTop, panelLeft + panelWidth, height - 10, 0xE0101010);
         drawCenteredString(fontRendererObj, plan.name, width / 2, panelTop + PADDING, 0xFFFFFF);
 
-        final ItemStackAmount preview = plan.previewTotals();
+        final ItemStackAmount defaults = plan.defaultTotals();
         final ItemStackAmount planned = plan.plannedTotals();
         final int visible = visibleRowCount();
         Row hoveredRow = null;
@@ -424,7 +431,7 @@ public class GuiMultiblockPlanner extends GuiScreen {
             final Row row = rows.get(index);
             final int y = listTop + i * ROW_HEIGHT;
 
-            if (drawRow(row, y, planned, preview) && mouseY >= y
+            if (drawRow(row, y, planned, defaults) && mouseY >= y
                 && mouseY < y + ROW_HEIGHT
                 && mouseX >= panelLeft + PADDING
                 && mouseX < panelLeft + panelWidth - PADDING) {
@@ -547,7 +554,7 @@ public class GuiMultiblockPlanner extends GuiScreen {
     }
 
     /** @return true if the row shows an item (and so has a tooltip). */
-    private boolean drawRow(Row row, int y, ItemStackAmount plannedTotals, ItemStackAmount preview) {
+    private boolean drawRow(Row row, int y, ItemStackAmount plannedTotals, ItemStackAmount defaults) {
         final int left = panelLeft + PADDING;
         final int right = panelLeft + panelWidth - PADDING;
 
@@ -570,7 +577,7 @@ public class GuiMultiblockPlanner extends GuiScreen {
                 String.valueOf(planned),
                 right - COUNT_BOX_WIDTH - 15,
                 y + 5,
-                planned == row.hatch.getPlacedCount() ? 0xFFFFFF : 0x55FF55);
+                planned == row.hatch.getDefaultCount() ? 0xFFFFFF : 0x55FF55);
             drawName(
                 row.stack,
                 left + 20,
@@ -581,17 +588,17 @@ public class GuiMultiblockPlanner extends GuiScreen {
         }
 
         final long planned;
-        final long previewCount;
+        final long defaultCount;
 
         if (row.kind == RowKind.CASING) {
             planned = row.group.plannedCasingCount();
-            previewCount = row.group.placedCasingCount;
+            defaultCount = row.group.defaultCasingCount();
         } else {
             planned = plannedTotals.getOrDefault(row.stack, 0L);
-            previewCount = preview.getOrDefault(row.stack, 0L);
+            defaultCount = defaults.getOrDefault(row.stack, 0L);
         }
 
-        final long delta = planned - previewCount;
+        final long delta = planned - defaultCount;
         final String countText = delta == 0 ? "x" + planned : "x" + planned + (delta > 0 ? " (+" : " (") + delta + ")";
         final int countColor = delta == 0 ? 0xFFFFFF : delta > 0 ? 0x55FF55 : 0xFF5555;
         final int countWidth = fontRendererObj.getStringWidth(countText);

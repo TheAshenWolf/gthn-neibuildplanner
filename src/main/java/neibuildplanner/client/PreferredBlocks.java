@@ -104,6 +104,12 @@ public final class PreferredBlocks {
         return stack != null && stack.getItem() != null && indexOf(stack) >= 0;
     }
 
+    /** @return the position in the preference order, lower wins; {@link Integer#MAX_VALUE} when not preferred. */
+    public static int rank(ItemStack stack) {
+        final int index = indexOf(stack);
+        return index < 0 ? Integer.MAX_VALUE : index;
+    }
+
     /** @return a fresh single-item copy of the first preferred stack the predicate accepts, or null. */
     public static ItemStack firstMatch(Predicate<ItemStack> predicate) {
         for (int i = 0, count = PREFERRED.size(); i < count; i++) {

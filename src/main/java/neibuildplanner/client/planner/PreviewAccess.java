@@ -1,6 +1,10 @@
 package neibuildplanner.client.planner;
 
+import java.util.Map;
+
 import net.minecraft.item.ItemStack;
+
+import com.gtnewhorizon.structurelib.structure.IStructureElement;
 
 import blockrenderer6343.client.renderer.ImmediateWorldSceneRenderer;
 import blockrenderer6343.integration.nei.GuiMultiblockHandler;
@@ -16,6 +20,15 @@ public interface PreviewAccess {
     ItemStack neibuildplanner$getControllerStack();
 
     String neibuildplanner$getMultiblockName();
+
+    /** The controller the structure elements are written for. */
+    Object neibuildplanner$getStructureContext();
+
+    /** The hologram stack the preview was built with: main tier and channel values. */
+    ItemStack neibuildplanner$getTrigger();
+
+    /** The structure element behind each packed position. */
+    Map<Long, IStructureElement<Object>> neibuildplanner$getStructureElements();
 
     void neibuildplanner$rebuildPreview();
 
